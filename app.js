@@ -23,6 +23,8 @@ const App = (() => {
 
   // ---------- Сотрудники ----------
   async function loadEmployees() {
+    const tbody = document.querySelector('#employees-table tbody');
+    Ui.renderSkeleton(tbody, 2, 3);
     try {
       state.employees = await Api.employees.list();
       renderEmployees();
@@ -31,7 +33,8 @@ const App = (() => {
   }
 
   function renderEmployees() {
-    const tbody = document.querySelector('#employees-table tbody');
+    const table = document.getElementById('employees-table');
+    const tbody = table.querySelector('tbody');
     tbody.innerHTML = state.employees.length
       ? state.employees.map((e) => `
         <tr>
@@ -42,6 +45,7 @@ const App = (() => {
           </td>
         </tr>`).join('')
       : '<tr><td colspan="2" class="empty">Нет сотрудников</td></tr>';
+    Ui.flashTable(table);
   }
 
   async function handleEmployeeSubmit(ev) {
@@ -49,20 +53,28 @@ const App = (() => {
     const form = ev.target;
     const id = form.elements.id.value;
     const fullName = form.elements.fullName.value;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
 
     try {
-      if (id) await Api.employees.update(id, fullName);
-      else await Api.employees.add(fullName);
+      await Ui.withBusy(async () => {
+        if (id) await Api.employees.update(id, fullName);
+        else await Api.employees.add(fullName);
+      });
       form.closest('dialog').close();
       Ui.toast('Сохранено', 'success');
       await loadEmployees();
-    } catch (e) { Ui.toast(e.message, 'error'); }
+    } catch (e) {
+      Ui.toast(e.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+    }
   }
 
   async function handleEmployeeDelete(id) {
     if (!confirm('Удалить сотрудника? Записи ЗП сохранятся.')) return;
     try {
-      await Api.employees.remove(id);
+      await Ui.withBusy(() => Api.employees.remove(id));
       Ui.toast('Удалён', 'success');
       await loadEmployees();
     } catch (e) { Ui.toast(e.message, 'error'); }
@@ -80,6 +92,8 @@ const App = (() => {
 
   // ---------- ЗП ----------
   async function loadSalary() {
+    const tbody = document.querySelector('#salary-table tbody');
+    Ui.renderSkeleton(tbody, 4, 4);
     try {
       state.salary = await Api.salary.list(state.filters);
       renderSalary();
@@ -87,7 +101,8 @@ const App = (() => {
   }
 
   function renderSalary() {
-    const tbody = document.querySelector('#salary-table tbody');
+    const table = document.getElementById('salary-table');
+    const tbody = table.querySelector('tbody');
     tbody.innerHTML = state.salary.length
       ? state.salary.map((r) => `
         <tr>
@@ -97,6 +112,7 @@ const App = (() => {
           <td class="num">${Ui.money(r.mfOl)}</td>
         </tr>`).join('')
       : '<tr><td colspan="4" class="empty">Нет записей</td></tr>';
+    Ui.flashTable(table);
   }
 
   function populateEmployeeSelect() {
@@ -109,30 +125,57 @@ const App = (() => {
   async function handleSalarySubmit(ev) {
     ev.preventDefault();
     const f = ev.target;
+    const submitBtn = f.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+
     try {
-      await Api.salary.add({
-        employeeId: f.elements.employeeId.value,
-        date: f.elements.date.value,
-        to: Number(f.elements.to.value) || 0,
-        mfOl: Number(f.elements.mfOl.value) || 0,
-      });
+      await Ui.withBusy(() =>
+        Api.salary.add({
+          employeeId: f.elements.employeeId.value,
+          date: f.elements.date.value,
+          to: Number(f.elements.to.value) || 0,
+          mfOl: Number(f.elements.mfOl.value) || 0,
+        })
+      );
       f.closest('dialog').close();
       Ui.toast('Запись добавлена', 'success');
       await loadSalary();
-    } catch (e) { Ui.toast(e.message, 'error'); }
+    } catch (e) {
+      Ui.toast(e.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+    }
   }
 
   // ---------- Дашборд ----------
+  const MONTHS_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                     'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
   async function loadDashboard() {
     const d = state.dashboardPeriod;
+    const badge = document.getElementById('dashboard-period-badge');
+    const tbody = document.querySelector('#dashboard-table tbody');
+
+    // Индикация: месяц в бейдже сразу меняется + "загрузка"
+    badge.textContent = `${MONTHS_RU[d.getMonth()]} ${d.getFullYear()} · загрузка…`;
+    badge.classList.add('loading');
+    Ui.renderSkeleton(tbody, 3, 5);
+
     try {
       const data = await Api.dashboard.get(d.getFullYear(), d.getMonth() + 1);
       renderDashboard(data);
-    } catch (e) { Ui.toast(e.message, 'error'); }
+      badge.textContent = `${MONTHS_RU[d.getMonth()]} ${d.getFullYear()}`;
+    } catch (e) {
+      Ui.toast(e.message, 'error');
+      badge.textContent = `${MONTHS_RU[d.getMonth()]} ${d.getFullYear()} · ошибка`;
+    } finally {
+      badge.classList.remove('loading');
+    }
   }
 
   function renderDashboard(data) {
-    const tbody = document.querySelector('#dashboard-table tbody');
+    const table = document.getElementById('dashboard-table');
+    const tbody = table.querySelector('tbody');
     tbody.innerHTML = data.rows.length
       ? data.rows.map((r) => `
         <tr>
@@ -141,6 +184,7 @@ const App = (() => {
           <td class="num">${Ui.money(r.mfOl)}</td>
         </tr>`).join('')
       : '<tr><td colspan="3" class="empty">Нет данных</td></tr>';
+    Ui.flashTable(table);
   }
 
   // ---------- Инициализация ----------
