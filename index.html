@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Учёт ЗП</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header><h1>Учёт заработной платы</h1></header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="salary">ЗП</button>
+    <button class="tab" data-tab="employees">Сотрудники</button>
+    <button class="tab" data-tab="dashboard">Дашборд</button>
+  </nav>
+
+  <main>
+    <section id="salary" class="tab-panel active">
+      <div class="toolbar">
+        <button id="add-salary-btn" class="btn-primary">+ Добавить запись</button>
+        <div class="filters">
+          <label>С: <input type="date" id="filter-from"></label>
+          <label>По: <input type="date" id="filter-to"></label>
+          <button id="apply-filter-btn">Применить</button>
+          <button id="reset-filter-btn">Сброс</button>
+        </div>
+      </div>
+      <table id="salary-table">
+        <thead><tr><th>Дата</th><th>Сотрудник</th><th>ТО</th><th>МФ ОЛ</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="employees" class="tab-panel">
+      <div class="toolbar">
+        <button id="add-employee-btn" class="btn-primary">+ Добавить сотрудника</button>
+      </div>
+      <table id="employees-table">
+        <thead><tr><th>ФИО</th><th>Действия</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="dashboard" class="tab-panel">
+      <div class="toolbar">
+        <label>Период: <input type="month" id="dashboard-month"></label>
+      </div>
+      <div class="dashboard-content">
+        <table id="dashboard-table">
+          <thead><tr><th>Сотрудник</th><th>ТО</th><th>МФ ОЛ</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="chart-placeholder">📊 Здесь будет диаграмма ТО (Chart.js подключим позже)</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="employee-modal">
+    <form id="employee-form">
+      <h2>Сотрудник</h2>
+      <input type="hidden" name="id">
+      <label>ФИО <input type="text" name="fullName" required maxlength="200"></label>
+      <div class="modal-actions">
+        <button type="button" data-close>Отмена</button>
+        <button type="submit" class="btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="salary-modal">
+    <form id="salary-form">
+      <h2>Добавить запись</h2>
+      <label>Сотрудник <select name="employeeId" required></select></label>
+      <label>Дата <input type="date" name="date" required></label>
+      <label>ТО <input type="number" name="to" min="0" step="0.01" value="0"></label>
+      <label>МФ ОЛ <input type="number" name="mfOl" min="0" step="0.01" value="0"></label>
+      <div class="modal-actions">
+        <button type="button" data-close>Отмена</button>
+        <button type="submit" class="btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
