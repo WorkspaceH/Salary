@@ -1,33 +1,47 @@
 /**
  * Единственная точка взаимодействия с бэкендом.
- * UI зависит от этой абстракции, а не от fetch напрямую.
+ * Использует JSONP — гарантированно обходит CORS с GitHub Pages.
  */
 const Api = (() => {
-  async function call(action, payload = {}) {
-    const body = new URLSearchParams();
-    body.append('action', action);
-    body.append('payload', JSON.stringify(payload));
+  let callbackCounter = 0;
 
-    // ВАЖНО: Content-Type = application/x-www-form-urlencoded
-    // НЕ вызывает preflight (OPTIONS) — обходит большинство CORS-проблем.
-    const res = await fetch(window.APP_CONFIG.API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-      redirect: 'follow',
+  function call(action, payload = {}) {
+    return new Promise((resolve, reject) => {
+      callbackCounter += 1;
+      const callbackName = `__gsCallback_${Date.now()}_${callbackCounter}`;
+
+      const url = new URL(window.APP_CONFIG.API_URL);
+      url.searchParams.set('action', action);
+      url.searchParams.set('payload', JSON.stringify(payload));
+      url.searchParams.set('callback', callbackName);
+
+      const script = document.createElement('script');
+      const cleanup = () => {
+        delete window[callbackName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error('Таймаут запроса (30 сек)'));
+      }, 30000);
+
+      window[callbackName] = (response) => {
+        clearTimeout(timeout);
+        cleanup();
+        if (response && response.success) resolve(response.data);
+        else reject(new Error((response && response.error) || 'Ошибка сервера'));
+      };
+
+      script.onerror = () => {
+        clearTimeout(timeout);
+        cleanup();
+        reject(new Error('Ошибка сети при загрузке ответа'));
+      };
+
+      script.src = url.toString();
+      document.body.appendChild(script);
     });
-
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    let json;
-    try {
-      json = await res.json();
-    } catch {
-      throw new Error('Сервер вернул некорректный ответ (не JSON)');
-    }
-
-    if (!json.success) throw new Error(json.error || 'Неизвестная ошибка');
-    return json.data;
   }
 
   return Object.freeze({
