@@ -8,10 +8,24 @@ const Api = (() => {
     body.append('action', action);
     body.append('payload', JSON.stringify(payload));
 
-    const res = await fetch(window.APP_CONFIG.API_URL, { method: 'POST', body });
+    // ВАЖНО: Content-Type = application/x-www-form-urlencoded
+    // НЕ вызывает preflight (OPTIONS) — обходит большинство CORS-проблем.
+    const res = await fetch(window.APP_CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      redirect: 'follow',
+    });
+
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const json = await res.json();
+    let json;
+    try {
+      json = await res.json();
+    } catch {
+      throw new Error('Сервер вернул некорректный ответ (не JSON)');
+    }
+
     if (!json.success) throw new Error(json.error || 'Неизвестная ошибка');
     return json.data;
   }
